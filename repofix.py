@@ -35,18 +35,12 @@ data = subprocess.check_output([
     "^18f76a904f1ba4aa8c0a577f86513b843308f13d",    # f1xed merge
 ])
 
-#with open(selfdir + "/export", "rb") as fd:
-#    data = fd.read()
-
 replace_ln = subprocess.check_output(["git", "for-each-ref", "refs/replace"], encoding="UTF-8").splitlines()
 replace = {}
 for line in replace_ln:
     new, _, old = line.split()
     old = old.removeprefix("refs/replace/")
     replace[old] = new
-
-#orig_ids = {}
-#marks = []
 
 do_import = True
 if do_import:
@@ -61,8 +55,6 @@ else:
     sink = sys.stdout.buffer
 
 def process(obj):
-    #orig_id = None
-    #mark = None
     n_repl = 0
     newobj = []
     for k, v in obj:
@@ -71,19 +63,8 @@ def process(obj):
                 newobj.append((k, replace[v]))
                 n_repl += 1
                 continue
-        #if k == "original-oid":
-        #    assert orig_id is None
-        #    orig_id = v
-        #if k == "mark":
-        #    assert mark is None
-        #    mark = v
 
         newobj.append((k, v))
-
-    #assert orig_id is not None
-    #if mark is not None:
-    #    orig_ids[orig_id] = mark
-    #    marks.append(mark)
 
     if n_repl:
         sys.stderr.write("REPLACING:\n" + pprint.pformat(obj) + "\nwith:\n" + pprint.pformat(newobj) + "\n")
@@ -96,8 +77,6 @@ def process(obj):
 
         sink.write(k + b" " + v)
     sink.write(b"\n")
-    #if mark is not None:
-    #    sys.stdout.buffer.write(b"get-mark " + mark.encode("UTF-8") + b"\n")
 
 obj = []
 while data:
