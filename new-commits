@@ -1,0 +1,70 @@
+commit refs/replace/747af764419291c802480665d7a7e918eae8c112
+mark :1
+original-oid 5105e6527deaea940e9981ee5c99c990b98fee7c
+author Mark Stapp <mjs@cisco.com> 1761936889 -0400
+committer Mark Stapp <mjs@cisco.com> 1763000000 +0000
+data 472
+lib: Support epoll APIs in thread management routine
+
+This commit adds support for epoll APIs for better
+performance. This is controlled by a configure option. Note that
+epoll APIs are only available for Linux platforms. For BSD and
+other linux platforms which do not support epoll APIs, poll APIs
+are still used.
+
+Signed-off-by: Kaifei Peng <2534164734@qq.com>
+Signed-off-by: Mark Stapp <mjs@cisco.com>
+[TZ fixed, broken commit: 747af764419291c802480665d7a7e918eae8c112]
+from c4d30b79edf71b1864f2194663b0c41d49863654
+M 100644 4e8422b6cc8bce6c2331a7e9e0160a0a0950f68c configure.ac
+M 100644 faf0b23571d88708c03baa58692afc1481dd6c90 lib/event.c
+M 100644 141e98a735e276a32b2b63c378f4285f39df57f4 lib/frrevent.h
+
+commit refs/replace/5de262a839b04ff4649d4e04784c98c08322d7b4
+mark :2
+original-oid 4b7e8fc11782759eb8d08a863106120e655bbbf4
+author Mark Stapp <mjs@cisco.com> 1762205323 -0500
+committer Mark Stapp <mjs@cisco.com> 1763000001 +0000
+data 271
+lib: converting epoll-based code to typesafe hash
+
+Use the typesafe hash lib for the new epoll objects. Also make
+a few cleanups and adjustments after testing.
+
+Signed-off-by: Mark Stapp <mjs@cisco.com>
+[TZ fixed, broken commit: 5de262a839b04ff4649d4e04784c98c08322d7b4]
+from :1
+M 100644 7938d0c0b4928136b32bac3e794dfe434dce5598 lib/event.c
+M 100644 4c04158dc5de45e9da903347840d1836bcf7fa4c lib/frrevent.h
+
+commit refs/replace/b374a10c2889da751fcef33d1c787d42438ded13
+mark :3
+original-oid de184ba55a81988699ee0f3628226d9745bbd67c
+author Mark Stapp <mjs@cisco.com> 1762373863 -0500
+committer Mark Stapp <mjs@cisco.com> 1763000002 +0000
+data 277
+build: enable epoll in the event lib by default
+
+Enable epoll by default on platforms where it's present. The
+configure tests fall back to ppoll (or poll) otherwise.
+
+Signed-off-by: Mark Stapp <mjs@cisco.com>
+[TZ fixed, broken commit: b374a10c2889da751fcef33d1c787d42438ded13]
+from :2
+M 100644 1c47bfbd886b79020a1f49006c157e5b66a0d2cb configure.ac
+
+commit refs/replace/a9c02bfed14f100cb16d438f4641057228edd568
+mark :4
+original-oid 18f76a904f1ba4aa8c0a577f86513b843308f13d
+author Jafar Al-Gharaibeh <jafar@atcorp.com> 1763143092 -0600
+committer GitHub <noreply@github.com> 1763143092 -0600
+data 102
+Merge pull request #19917 from mjstapp/epoll_update
+
+lib: Support epoll APIs in thread management lib
+from 7c6119feb20c5dadd316087caa466dd7443c6ad9
+merge :3
+M 100644 1c47bfbd886b79020a1f49006c157e5b66a0d2cb configure.ac
+M 100644 7938d0c0b4928136b32bac3e794dfe434dce5598 lib/event.c
+M 100644 4c04158dc5de45e9da903347840d1836bcf7fa4c lib/frrevent.h
+
