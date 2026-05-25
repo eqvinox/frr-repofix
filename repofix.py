@@ -14,28 +14,43 @@ if not os.path.exists(".git"):
 with open(selfdir / "new-commits", "rb") as newfd:
     subprocess.check_call(["git", "fast-import"], stdin=newfd)
 
-data = subprocess.check_output([
-    "git", "fast-export", "--signed-tags=warn-strip", "--signed-commits=warn-strip",
-    "-M", "-C", "--no-data", "--reference-excluded-parents", "--show-original-ids", "--tag-of-filtered-object=drop",
-    "--export-marks=" + str(selfdir / "export-marks"),
-    "refs/heads/master",
+data = subprocess.check_output(
+    [
+        "git",
+        "fast-export",
+        #
+        "--signed-tags=warn-strip",
+        "--signed-commits=warn-strip",
+        "--tag-of-filtered-object=drop",
+        #
+        "-M",
+        "-C",
+        "--no-data",
+        "--reference-excluded-parents",
+        "--show-original-ids",
+        "--export-marks=" + str(selfdir / "export-marks"),
+        #
+        #
+        "refs/heads/master",
+        "refs/tags/base_10.6",
+        "refs/tags/docker/10.6.0",
+        "refs/tags/docker/10.6.1",
+        "refs/tags/frr-10.6.0",
+        "refs/tags/frr-10.6.0-dev",
+        "refs/tags/frr-10.6.0-rc1",
+        "refs/tags/frr-10.6.1",
+        "refs/tags/frr-10.7.0-dev",
+        #
+        # may need to add more tags here... or autodetect...
+        #
+        "^a9c02bfed14f100cb16d438f4641057228edd568",  # b0rked merge
+        "^18f76a904f1ba4aa8c0a577f86513b843308f13d",  # f1xed merge
+    ]
+)
 
-    "refs/tags/base_10.6",
-    "refs/tags/docker/10.6.0",
-    "refs/tags/docker/10.6.1",
-    "refs/tags/frr-10.6.0",
-    "refs/tags/frr-10.6.0-dev",
-    "refs/tags/frr-10.6.0-rc1",
-    "refs/tags/frr-10.6.1",
-
-    "refs/tags/frr-10.7.0-dev",
-    # may need to add more tags here... or autodetect...
-
-    "^a9c02bfed14f100cb16d438f4641057228edd568",    # b0rked merge
-    "^18f76a904f1ba4aa8c0a577f86513b843308f13d",    # f1xed merge
-])
-
-replace_ln = subprocess.check_output(["git", "for-each-ref", "refs/replace"], encoding="UTF-8").splitlines()
+replace_ln = subprocess.check_output(
+    ["git", "for-each-ref", "refs/replace"], encoding="UTF-8"
+).splitlines()
 replace = {}
 for line in replace_ln:
     new, _, old = line.split()
@@ -44,15 +59,19 @@ for line in replace_ln:
 
 do_import = True
 if do_import:
-    outfeed = subprocess.Popen([
-        "git", "fast-import", "--force",
-        "--export-marks=" + str(selfdir / "import-marks"),
-    ],
+    outfeed = subprocess.Popen(
+        [
+            "git",
+            "fast-import",
+            "--force",
+            "--export-marks=" + str(selfdir / "import-marks"),
+        ],
         stdin=subprocess.PIPE,
     )
     sink = outfeed.stdin
 else:
     sink = sys.stdout.buffer
+
 
 def process(obj):
     n_repl = 0
@@ -67,7 +86,13 @@ def process(obj):
         newobj.append((k, v))
 
     if n_repl:
-        sys.stderr.write("REPLACING:\n" + pprint.pformat(obj) + "\nwith:\n" + pprint.pformat(newobj) + "\n")
+        sys.stderr.write(
+            "REPLACING:\n"
+            + pprint.pformat(obj)
+            + "\nwith:\n"
+            + pprint.pformat(newobj)
+            + "\n"
+        )
     for k, v in newobj:
         if k == "data":
             v = str(len(v)).encode("UTF-8") + b"\n" + v
@@ -77,6 +102,7 @@ def process(obj):
 
         sink.write(k + b" " + v)
     sink.write(b"\n")
+
 
 obj = []
 while data:
@@ -134,4 +160,6 @@ if do_import:
         try:
             subprocess.check_call(["git", "fsck"])
         except subprocess.CalledProcessError:
-            sys.stderr.write("git fsck failed twice.  this is expected if you have some remotes configured that still have the old broken commits.\n")
+            sys.stderr.write(
+                "git fsck failed twice.  this is expected if you have some remotes configured that still have the old broken commits.\n"
+            )
