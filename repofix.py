@@ -3,13 +3,110 @@ import os
 import pprint
 import subprocess
 import time
+import argparse
 from pathlib import Path
 
 selfdir = Path(os.path.dirname(os.path.abspath(__file__)))
 
-if not os.path.exists(".git"):
+argp = argparse.ArgumentParser(description="FRR repo fixer")
+argp.add_argument(
+    "--ignore-wd", action="store_true", help="ignore checked-out branches"
+)
+argp.add_argument(
+    "--force-wd", action="store_true", help="rewrite checked-out branches (DANGEROUS)"
+)
+
+args = argp.parse_args()
+
+if not os.path.exists(".git") and not os.path.exists("packed-refs"):
     sys.stderr.write("must execute this in a git root\n")
     sys.exit(1)
+if os.path.isfile(".git"):
+    sys.stderr.write("cannot execute this tool in a workdir\n")
+    sys.exit(1)
+
+
+def cc(what=""):
+    if os.isatty(2) and "NO_COLOR" not in os.environ:
+        return f"\033[{what}m"
+    return ""
+
+
+refs_ln = subprocess.check_output(
+    [
+        "git",
+        "for-each-ref",
+        "--contains",
+        "747af764419291c802480665d7a7e918eae8c112",
+        "--contains",
+        "a9c02bfed14f100cb16d438f4641057228edd568",
+        "--python",
+        "--format=(%(objectname), %(objecttype), %(refname), %(worktreepath))",
+    ],
+    encoding="UTF-8",
+)
+
+aff = []
+aff_wd = []
+remotes = {}
+
+for line in refs_ln.splitlines():
+    oid, kind, name, wd = eval(line)
+
+    if name.startswith("refs/remotes/"):
+        rname = name.removeprefix("refs/remotes/")
+        remote, _ = rname.split("/", maxsplit=1)
+        remotes.setdefault(remote, []).append(rname)
+        continue
+
+    if os.path.exists(wd + "/packed-refs"):
+        wd = ""
+    if wd != "":
+        aff_wd.append(name)
+        sys.stderr.write(
+            f"{cc('91')}** affected {name} is checked out at {wd!r}{cc()}\n"
+        )
+    else:
+        aff.append(name)
+        sys.stderr.write(f"{cc('31')}affected: {name}{cc()}\n")
+
+if remotes:
+    for remote, n in remotes.items():
+        try:
+            url = subprocess.check_output(
+                ["git", "remote", "get-url", remote], encoding="UTF-8"
+            ).strip()
+        except subprocess.CalledProcessError:
+            url = "???"
+        sys.stderr.write(
+            f"{cc('33')}remote [{remote}] {url} has {len(n)} affected branches{cc()}\n"
+        )
+
+targets = []
+targets.extend(aff)
+
+if aff_wd:
+    if args.ignore_wd:
+        sys.stderr.write(
+            f"{cc('94;1')}ignoring {len(aff_wd)} checked-out git trees{cc()}\n"
+        )
+    elif args.force_wd:
+        sys.stderr.write(
+            f"{cc('95;1')}forcing rewrite on {len(aff_wd)} checked-out git trees{cc()}\n"
+        )
+        sys.stderr.write(
+            f"{cc('105;30;1')} THIS MAY DESTROY DATA/PENDING WORK.  YOU HAVE BEEN WARNED. {cc()}\n"
+        )
+        sys.stderr.write(
+            f"{cc('95;1')}sleeping for 10 seconds to allow hitting Ctrl+C to abort{cc()}\n"
+        )
+        time.sleep(10)
+        targets.extend(aff_wd)
+    else:
+        sys.stderr.write(
+            f"{cc('95;1')}refusing to operate with checked-out git trees{cc()}\n"
+        )
+        sys.exit(1)
 
 with open(selfdir / "new-commits", "rb") as newfd:
     subprocess.check_call(["git", "fast-import"], stdin=newfd)
@@ -29,20 +126,18 @@ data = subprocess.check_output(
         "--reference-excluded-parents",
         "--show-original-ids",
         "--export-marks=" + str(selfdir / "export-marks"),
-        #
-        #
-        "refs/heads/master",
-        "refs/tags/base_10.6",
-        "refs/tags/docker/10.6.0",
-        "refs/tags/docker/10.6.1",
-        "refs/tags/frr-10.6.0",
-        "refs/tags/frr-10.6.0-dev",
-        "refs/tags/frr-10.6.0-rc1",
-        "refs/tags/frr-10.6.1",
-        "refs/tags/frr-10.7.0-dev",
-        #
-        # may need to add more tags here... or autodetect...
-        #
+    ]
+    + targets
+    + [
+        # "refs/heads/master",
+        # "refs/tags/base_10.6",
+        # "refs/tags/docker/10.6.0",
+        # "refs/tags/docker/10.6.1",
+        # "refs/tags/frr-10.6.0",
+        # "refs/tags/frr-10.6.0-dev",
+        # "refs/tags/frr-10.6.0-rc1",
+        # "refs/tags/frr-10.6.1",
+        # "refs/tags/frr-10.7.0-dev",
         "^a9c02bfed14f100cb16d438f4641057228edd568",  # b0rked merge
         "^18f76a904f1ba4aa8c0a577f86513b843308f13d",  # f1xed merge
     ]
@@ -151,15 +246,17 @@ if do_import:
 
     subprocess.check_call(["git", "reflog", "expire", "--expire=now", "--all"])
     subprocess.check_call(["git", "gc", "--prune=now", "--aggressive"])
+    subprocess.check_call(["git", "commit-graph", "write", "--reachable"])
     try:
         subprocess.check_call(["git", "fsck"])
     except subprocess.CalledProcessError:
-        sys.stderr.write("git fsck failed.  trying to gc again.\n")
+        sys.stderr.write(f"{cc('33')}git fsck failed.  trying to gc again.{cc()}\n")
         subprocess.check_call(["git", "reflog", "expire", "--expire=now", "--all"])
         subprocess.check_call(["git", "gc", "--prune=now", "--aggressive"])
+        subprocess.check_call(["git", "commit-graph", "write", "--reachable"])
         try:
             subprocess.check_call(["git", "fsck"])
         except subprocess.CalledProcessError:
             sys.stderr.write(
-                "git fsck failed twice.  this is expected if you have some remotes configured that still have the old broken commits.\n"
+                f"{cc('93')}git fsck failed twice.  this is expected if you have some remotes configured that still have the old broken commits.{cc()}\n"
             )
